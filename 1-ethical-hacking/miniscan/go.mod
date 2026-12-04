@@ -1,4 +1,4 @@
-module github.com/mario21ic/usil/1-ethical-hacking
+module github.com/mario21ic/usil/1-ethical-hacking/miniscan
 
 go 1.26.0
 
