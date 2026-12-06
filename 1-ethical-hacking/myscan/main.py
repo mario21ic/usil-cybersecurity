@@ -8,6 +8,9 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
+DIR_DISCOVERY = "resultados/host-discovery"  # opcion 1 (hosts) y resultados de opciones 2 y 5
+DIR_SINGLE = "resultados/single"             # resultados de la opcion 4
+
 
 
 def ejecutar(cmd, capturar=False):
@@ -21,26 +24,70 @@ def host_discovery():
     red = input("Subred (ej: 192.168.2.0/24): ").strip()
     if red.endswith(".0"):
         red += "/24"
-    salida = ejecutar(["nmap", "-sn", red, "-T4", "-oG", "-"], capturar=True)
-
-    hosts = [l.split()[1] for l in salida.splitlines() if "Status: Up" in l]
+    # --disable-arp-ping: en red local nmap usa ARP (TTL 0); asi obtenemos el TTL real
+    salida = ejecutar(["nmap", "-sn", red, "-T4", "--disable-arp-ping", "-oX", "-"], capturar=True)
+    hosts = parsear_discovery(salida)
 
     archivo = archivo_hosts(red)
-    os.makedirs("basic", exist_ok=True)
+    os.makedirs(DIR_DISCOVERY, exist_ok=True)
     with open(archivo, "w") as f:
-        f.write("\n".join(hosts) + "\n")
+        for h in hosts:
+            f.write(f"{h['ip']}\t{h['mac']}\t{h['fabricante']}\t{h['ttl']}\t{h['so']}\n")
     print(f"[*] {len(hosts)} hosts guardados en {archivo}")
     ver_hosts(archivo)
 
 
+def sistema_operativo(ttl):
+    """Estima el SO por el TTL de la respuesta (los routers intermedios lo reducen)."""
+    if ttl <= 0:
+        return "Unknown"
+    if ttl <= 64:
+        return "Linux/Unix"
+    if ttl <= 128:
+        return "Windows"
+    return "Cisco/Network"
+
+
+def ttl_de_host(host):
+    """TTL de un <host> del XML: el del status o, si es 0, el primer puerto con TTL."""
+    for estado in [host.find("status")] + host.findall("ports/port/state"):
+        if estado is not None and int(estado.get("reason_ttl", 0)) > 0:
+            return int(estado.get("reason_ttl"))
+    return 0
+
+
+def mac_de_host(host):
+    """MAC y fabricante de un <host> del XML ("-" si nmap no los obtuvo: otra red o la propia maquina)."""
+    for addr in host.iter("address"):
+        if addr.get("addrtype") == "mac":
+            return addr.get("addr"), addr.get("vendor", "-")
+    return "-", "-"
+
+
+def parsear_discovery(xml):
+    """Extrae IP, MAC, fabricante, TTL y SO de los hosts vivos del XML de nmap -sn.
+    La MAC solo aparece en redes locales."""
+    hosts = []
+    if not xml.strip():  # nmap fallo o no devolvio nada
+        return hosts
+    for host in ET.fromstring(xml).iter("host"):
+        if host.find("status").get("state") != "up":
+            continue
+        ttl = ttl_de_host(host)
+        mac, fabricante = mac_de_host(host)
+        hosts.append({"ip": host.find("address[@addrtype='ipv4']").get("addr"), "mac": mac,
+                      "fabricante": fabricante, "ttl": ttl, "so": sistema_operativo(ttl)})
+    return hosts
+
+
 def archivo_hosts(red):
-    """192.168.2.0/24 -> basic/hosts-192.168.2.0-24.txt"""
-    return f"basic/hosts-{red.replace('/', '-')}.txt"
+    """192.168.2.0/24 -> resultados/host-discovery/hosts-192.168.2.0-24.txt"""
+    return f"{DIR_DISCOVERY}/hosts-{red.replace('/', '-')}.txt"
 
 
 def elegir_archivo_hosts():
     """Lista los discovery guardados y deja elegir uno (si hay uno solo, lo usa)."""
-    archivos = sorted(glob.glob("basic/hosts-*.txt"))
+    archivos = sorted(glob.glob(f"{DIR_DISCOVERY}/hosts-*.txt"))
     if not archivos:
         print("[-] No hay hosts. Primero ejecuta la opcion 1 (Host discovery)")
         return None
@@ -56,10 +103,23 @@ def elegir_archivo_hosts():
 
 
 def leer_hosts(archivo):
+    """Devuelve [{"ip", "mac", "fabricante", "ttl", "so"}] de un archivo de discovery."""
     if not archivo or not os.path.exists(archivo):
         return []
+    hosts = []
     with open(archivo) as f:
-        return [l.strip() for l in f if l.strip()]
+        for linea in f:
+            partes = linea.rstrip("\n").split("\t")
+            partes += ["-", "-", "0", "Unknown"][len(partes) - 1:]  # archivos antiguos con menos columnas
+            if partes[0].strip():
+                hosts.append({"ip": partes[0].strip(), "mac": partes[1], "fabricante": partes[2],
+                              "ttl": int(partes[3]), "so": partes[4]})
+    return hosts
+
+
+def mostrar_hosts(hosts):
+    for i, h in enumerate(hosts, 1):
+        print(f"  {i:>3}) {h['ip']:<16} TTL {h['ttl']:<4} {h['so']:<14} {h['mac']:<18} {h['fabricante']}")
 
 
 def ver_hosts(archivo=None):
@@ -71,10 +131,10 @@ def ver_hosts(archivo=None):
             print(f"[-] {archivo} no tiene hosts")
         return
     print(f"[*] Hosts vivos en {archivo} ({len(hosts)}):")
-    for ip in hosts:
-        print("   ", ip)
+    mostrar_hosts(hosts)
 
 
+SALIDAS_BLOQUEADAS = ("-oN", "-oX", "-oA", "-oG")
 DEFAULTS = ["-Pn", "-sS", "-sV", "-T4", "-v"]
 TIPOS_SCAN = {"-sS", "-sT", "-sA", "-sW", "-sM", "-sN", "-sF", "-sX"}
 
@@ -88,15 +148,20 @@ def clave(param):
     return param
 
 
+def salidas_bloqueadas(extras):
+    """Devuelve los parametros de salida (-oN/-oX/-oA/-oG) que el usuario intento usar."""
+    return [e for e in extras if e.startswith(SALIDAS_BLOQUEADAS)]
+
+
 def combinar(extras):
     """Los parametros extra reemplazan al default del mismo grupo; el resto se agrega."""
     claves = {clave(e) for e in extras}
     return [d for d in DEFAULTS if clave(d) not in claves] + extras
 
 
-def escanear_versiones(ip, puertos=None, extras=()):
-    """Ejecuta nmap -sV sobre una IP (con o sin lista de puertos) y guarda el resultado."""
-    carpeta = f"basic/nmap/ip-{ip.replace('.', '-')}"
+def escanear_versiones(ip, puertos=None, extras=(), destino=DIR_DISCOVERY):
+    """Ejecuta nmap -sV sobre una IP (con o sin lista de puertos) y guarda el resultado en destino."""
+    carpeta = f"{destino}/ip-{ip.replace('.', '-')}"
     os.makedirs(carpeta, exist_ok=True)
     fecha = datetime.now().strftime("%Y%m%d-%H%M%S")
     base = f"{carpeta}/puertosversion-{fecha}"
@@ -106,14 +171,16 @@ def escanear_versiones(ip, puertos=None, extras=()):
         cmd.append("-p" + ",".join(puertos))
     cmd += [ip, "-oN", f"{base}.nmap", "-oX", f"{base}.xml"]
     ejecutar(cmd)
-    xml_a_json(f"{base}.xml", f"{base}.json")
+    resultado = xml_a_json(f"{base}.xml", f"{base}.json")
+    for h in resultado["hosts"] if resultado else []:
+        print(f"[*] {h['ip']} -> SO: {h['so']} (TTL {h['ttl']}), MAC: {h['mac']} ({h['fabricante']})")
     return [f"{base}.nmap", f"{base}.xml", f"{base}.json"]
 
 
 def xml_a_json(archivo_xml, archivo_json):
-    """nmap no exporta JSON, asi que lo generamos a partir de su XML."""
+    """nmap no exporta JSON, asi que lo generamos a partir de su XML. Devuelve el resultado."""
     if not os.path.exists(archivo_xml):
-        return
+        return None
     raiz = ET.parse(archivo_xml).getroot()
     resultado = {"comando": raiz.get("args"), "fecha": raiz.get("startstr"), "hosts": []}
     for host in raiz.iter("host"):
@@ -129,10 +196,15 @@ def xml_a_json(archivo_xml, archivo_json):
                 "producto": s.get("product", ""),
                 "version": s.get("version", ""),
             })
-        resultado["hosts"].append({"ip": host.find("address").get("addr"), "puertos": puertos})
+        ttl = ttl_de_host(host)
+        mac, fabricante = mac_de_host(host)
+        resultado["hosts"].append({"ip": host.find("address[@addrtype='ipv4']").get("addr"),
+                                   "mac": mac, "fabricante": fabricante, "ttl": ttl,
+                                   "so": sistema_operativo(ttl), "puertos": puertos})
 
     with open(archivo_json, "w") as f:
         json.dump(resultado, f, indent=2)
+    return resultado
 
 
 def escanear_ip():
@@ -143,10 +215,11 @@ def escanear_ip():
     print(f"  Ejemplo: -sT -T2 -p- --script vuln")
     print(f"  Resulta: nmap {' '.join(combinar(['-sT', '-T2', '-p-', '--script', 'vuln']))} {ip}")
     extras = shlex.split(input("Parametros extra: "))
-    archivos = escanear_versiones(ip, extras=extras)
-    print("\n[*] Resultados guardados en:")
-    for archivo in archivos:
-        print("   ", archivo)
+    bloqueados = salidas_bloqueadas(extras)
+    if bloqueados:
+        print(f"[-] No se permite {' '.join(bloqueados)}: el script ya guarda los resultados")
+        return
+    mostrar_archivos(escanear_versiones(ip, extras=extras, destino=DIR_SINGLE))
 
 
 def escanear_host_discovery(ip):
@@ -170,9 +243,28 @@ def escanear_rango():
             print(f"[-] {archivo} no tiene hosts")
         return
     archivos = []
-    for ip in hosts:
-        archivos += escanear_host_discovery(ip)
+    for h in hosts:
+        archivos += escanear_host_discovery(h["ip"])
+    mostrar_archivos(archivos)
 
+
+def escanear_un_host():
+    """Opcion 5: elige un host de un discovery y lo escanea como la opcion 2."""
+    archivo = elegir_archivo_hosts()
+    hosts = leer_hosts(archivo)
+    if not hosts:
+        if archivo:
+            print(f"[-] {archivo} no tiene hosts")
+        return
+    mostrar_hosts(hosts)
+    eleccion = input("Elige un host: ").strip()
+    if not eleccion.isdigit() or not 1 <= int(eleccion) <= len(hosts):
+        print("[-] Opcion invalida")
+        return
+    mostrar_archivos(escanear_host_discovery(hosts[int(eleccion) - 1]["ip"]))
+
+
+def mostrar_archivos(archivos):
     print("\n[*] Resultados guardados en:")
     for archivo in archivos:
         print("   ", archivo)
@@ -182,28 +274,41 @@ def main():
     if os.geteuid() != 0:
         print("[-] Este script necesita root. Ejecuta: sudo python3 main.py")
         sys.exit(1)
+    try:
+        menu()
+    except (KeyboardInterrupt, EOFError):
+        print("\n[*] Interrumpido por el usuario. Saliendo...")
+        sys.exit(0)
 
+
+def menu():
     while True:
         print("\n=== MENU ===")
         print("1) Host discovery")
         print("2) Escanear hosts del discovery")
         print("3) Ver hosts del discovery")
         print("4) Escanear una IP")
+        print("5) Escanear un host del discovery")
         print("0) Salir")
-        opcion = input("Opcion: ").strip()
+        opcion = input("Opcion: ").strip()  # Ctrl+C aqui sale del programa (lo captura main)
 
-        if opcion == "1":
-            host_discovery()
-        elif opcion == "2":
-            escanear_rango()
-        elif opcion == "3":
-            ver_hosts()
-        elif opcion == "4":
-            escanear_ip()
-        elif opcion == "0":
+        if opcion == "0":
             break
-        else:
-            print("[-] Opcion invalida")
+        try:
+            if opcion == "1":
+                host_discovery()
+            elif opcion == "2":
+                escanear_rango()
+            elif opcion == "3":
+                ver_hosts()
+            elif opcion == "4":
+                escanear_ip()
+            elif opcion == "5":
+                escanear_un_host()
+            else:
+                print("[-] Opcion invalida")
+        except KeyboardInterrupt:  # Ctrl+C durante una opcion: se cancela y vuelve al menu
+            print("\n[-] Cancelado por el usuario. Volviendo al menu...")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,6 @@
+# Resultados de los escaneos (generados, suelen ser de root)
+resultados/
+
+# Python
+__pycache__/
+*.pyc
