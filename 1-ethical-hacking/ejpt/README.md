@@ -2,7 +2,7 @@
 
 Actualizado: 22 de diciembre de 2026
 
-Este plan cubre los cuatro dominios del eJPT en 8 semanas, con 8 a 10 horas semanales y salas de TryHackMe. La carga horaria es una estimación; si dispones de menos horas, alarga las semanas 3, 6 y 7 antes que recortar temas.
+Este plan cubre los cuatro dominios del eJPT en 8 semanas, con 8 a 10 horas semanales, salas de TryHackMe y laboratorios de otras plataformas gratuitas. La carga horaria es una estimación; si dispones de menos horas, alarga las semanas 3, 6 y 7 antes que recortar temas.
 
 ## El examen
 
@@ -106,9 +106,9 @@ Este dominio vale 25% y se responde mirando dentro del equipo comprometido. Tema
 
 ### Semana 7: pivoting
 
-Es la brecha principal frente a tus labs. Practica en una red propia, porque las salas de una sola máquina no permiten ensayar rutas.
+Es la brecha principal frente a tus labs. Practica en LittlePivoting de DockerLabs o en una red propia, porque las salas de una sola máquina no permiten ensayar rutas.
 
-- [ ] Montar en VirtualBox tres máquinas: Kali en la red A, un pivote vulnerable con interfaces en A y B, y un objetivo solo en la red B
+- [ ] Desplegar LittlePivoting o montar en VirtualBox tres máquinas: Kali en la red A, un pivote vulnerable con interfaces en A y B, y un objetivo solo en la red B
 - [ ] Comprometer el pivote, agregar la ruta y escanear la red B
 - [ ] Llegar a un servicio web de la red B con reenvío de puertos
 - [ ] [Internal](https://tryhackme.com/room/internal), difícil: úsala para el reenvío de puertos por SSH, con guía si te bloqueas
@@ -168,6 +168,32 @@ Si te sobra tiempo, sigue en este orden:
 
 No abras antes de tiempo Startup, Blog ni Relevant: están reservados para el simulacro. [Attacktive Directory](https://tryhackme.com/room/attacktivedirectory) conviene dejarlo para después, porque Active Directory no figura entre los objetivos publicados del eJPT.
 
+## Otras plataformas gratuitas
+
+Dos bloques son parte del plan: Web Security Academy en la semana 4 y LittlePivoting en la semana 7. El resto son alternativas: úsalas para reemplazar un challenge o para reforzar un tema en el que fallaste.
+
+| Semana | Plataforma | Laboratorio | Qué practicas (contiene pistas) |
+| --- | --- | --- | --- |
+| 2 | [DockerLabs](https://dockerlabs.es/) | Allien, fácil | Enumeración SMB anónima y fuerza bruta |
+| 3 | [DockerLabs](https://dockerlabs.es/) | FirstHacking, muy fácil | Exploit público contra vsftpd 2.3.4 |
+| 3 | [DockerLabs](https://dockerlabs.es/) | Ejotapete, fácil | Drupal con Metasploit y escalada por SUID |
+| **4** | [Web Security Academy](https://portswigger.net/web-security/learning-paths/server-side-vulnerabilities-apprentice) (PortSwigger) | **Server-side vulnerabilities**, 16 labs de nivel inicial | SQLi, subida de archivos, inyección de comandos, path traversal, autenticación y control de acceso |
+| 4 | [Web Security Academy](https://portswigger.net/web-security/cross-site-scripting) (PortSwigger) | Labs iniciales de XSS | XSS reflejado y almacenado |
+| 4 | [DockerLabs](https://dockerlabs.es/) | Injection, fácil | SQLi manual y con sqlmap |
+| 5 | [DockerLabs](https://dockerlabs.es/) | WalkingCMS, fácil | WPScan, WordPress y reverse shell |
+| 5 | [DockerLabs](https://dockerlabs.es/) | Trust, muy fácil | Gobuster, Hydra contra SSH y sudo |
+| 6 | [The Hackers Labs](https://thehackerslabs.com/cocido-andaluz/) | Cocido Andaluz, principiante | Windows: FTP, web shell y escalada a SYSTEM |
+| 6 | [VulnHub](https://www.vulnhub.com/entry/symfonos-1,322/) | symfonos: 1, principiante | Samba, WordPress y SUID en Linux |
+| **7** | [DockerLabs](https://dockerlabs.es/) | **LittlePivoting**, medio | Tres redes encadenadas con Chisel, Socat y Proxychains |
+
+Si terminas LittlePivoting con holgura, sigue con BigPivoting, que es difícil y está en la misma plataforma.
+
+- **Web Security Academy** solo pide una cuenta gratuita y se resuelve en el navegador con [Burp Suite Community](https://portswigger.net/burp/communitydownload).
+- **DockerLabs** corre en tu equipo con Docker. Úsalo dentro de tu máquina virtual Kali, porque son imágenes vulnerables creadas por la comunidad.
+- **The Hackers Labs y VulnHub** se usan como máquinas virtuales. Conéctalas a una red solo-anfitrión, sin exponerlas a tu red de casa.
+
+Para más práctica, [VulNyx](https://vulnyx.com/) ofrece máquinas virtuales adicionales y [Hack The Box Starting Point](https://help.hackthebox.com/en/articles/6007919-introduction-to-starting-point) combina máquinas gratuitas y de pago.
+
 ## Simulacro y examen
 
 Reserva un fin de semana y resuelve sin guías cuatro retos: [Startup](https://tryhackme.com/room/startup), [Blog](https://tryhackme.com/room/blog), [Relevant](https://tryhackme.com/room/relevant) y tu red de pivoting con otro objetivo. Blog y Relevant son de dificultad media.
@@ -195,3 +221,7 @@ Reserva un fin de semana y resuelve sin guías cuatro retos: [Startup](https://t
 - [INE: actualización de marzo de 2026](https://ine.com/newsroom/ine-security-launches-updated-ejpt-certification-with-expanded-web-app-testing-recon-training-and-offensive-ai): 45 preguntas y contenidos nuevos.
 - [Guía independiente del eJPT](https://cursosdeciberseguridad.com/en/ejpt-junior-penetration-tester-review/): nota mínima y precios.
 - [Base de salas de TryHackMe](https://github.com/adnan-kutay-yuksel/tryhackme-all-rooms-database): las salas y los challenges de este plan figuran como gratuitos, pero la lista es de la comunidad y el acceso puede haber cambiado.
+
+* [DockerLabs](https://dockerlabs.es/): máquinas y dificultad.
+* [Máquinas para preparar el eJPTv2, de beafn28](https://beafn28.gitbook.io/beafn28/preparar-ejptv2/maquinas) y [writeups de ak1t4](https://github.com/ak1ta4/ak1t4-writeups): técnicas de cada laboratorio. Contienen soluciones.
+* [Writeup de LittlePivoting](https://racc0x.github.io/posts/littlepivoting): redes y herramientas. Contiene la solución.
