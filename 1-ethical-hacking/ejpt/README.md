@@ -177,7 +177,7 @@ Dos bloques son parte del plan: Web Security Academy en la semana 4 y LittlePivo
 | 2 | [DockerLabs](https://dockerlabs.es/) | Allien, fácil | Enumeración SMB anónima y fuerza bruta |
 | 3 | [DockerLabs](https://dockerlabs.es/) | FirstHacking, muy fácil | Exploit público contra vsftpd 2.3.4 |
 | 3 | [DockerLabs](https://dockerlabs.es/) | Ejotapete, fácil | Drupal con Metasploit y escalada por SUID |
-| **4** | [Web Security Academy](https://portswigger.net/web-security/learning-paths/server-side-vulnerabilities-apprentice) (PortSwigger) | **Server-side vulnerabilities**, 16 labs de nivel inicial | SQLi, subida de archivos, inyección de comandos, path traversal, autenticación y control de acceso |
+| **4** | [Web Security Academy](https://portswigger.net/web-security/learning-paths/server-side-vulnerabilities-apprentice) (PortSwigger) | **Server-side vulnerabilities**, ruta de nivel inicial | SQLi, subida de archivos, inyección de comandos, path traversal, autenticación y control de acceso |
 | 4 | [Web Security Academy](https://portswigger.net/web-security/cross-site-scripting) (PortSwigger) | Labs iniciales de XSS | XSS reflejado y almacenado |
 | 4 | [DockerLabs](https://dockerlabs.es/) | Injection, fácil | SQLi manual y con sqlmap |
 | 5 | [DockerLabs](https://dockerlabs.es/) | WalkingCMS, fácil | WPScan, WordPress y reverse shell |
